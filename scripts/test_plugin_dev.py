@@ -1125,5 +1125,29 @@ class PrebuiltTests(unittest.TestCase):
         self.assertIn("--write-signatures", res3.stderr)
 
 
+class InitTests(unittest.TestCase):
+    def _scaffold(self, *extra: str) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "plugin"
+            res = subprocess.run(
+                [sys.executable, str(SCRIPT_PATH), "init", str(target), "--publisher", "acme", "--name", "demo", *extra],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+            return (target / "Cargo.toml").read_text(encoding="utf-8")
+
+    def test_a_scaffolded_plugin_pins_the_sdk_to_a_release_tag(self) -> None:
+        cargo = self._scaffold()
+        self.assertNotIn('branch = "main"', cargo)
+        self.assertIn(f'tag = "{pd.DEFAULT_SDK_TAG}"', cargo)
+
+    def test_sdk_rev_still_overrides_the_release_tag(self) -> None:
+        cargo = self._scaffold("--sdk-rev", "abc123")
+        self.assertIn('rev = "abc123"', cargo)
+        self.assertNotIn(f'tag = "{pd.DEFAULT_SDK_TAG}"', cargo)
+
+
 if __name__ == "__main__":
     unittest.main()

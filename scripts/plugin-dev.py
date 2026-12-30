@@ -52,6 +52,8 @@ MAX_WS_MESSAGE_BYTES = 1024 * 1024
 MAX_STORE_PACKAGE_BYTES = 8 * 1024 * 1024
 DEFAULT_SIGNING_KEY_ID = "serverbox-plugin-mldsa87-2026"
 DEFAULT_PREBUILT_BASE_URL = "https://serverbox.lollipopkit.com/plugins/"
+# The release a scaffolded plugin's `sbm_plugin_sdk` dependency is pinned to.
+DEFAULT_SDK_TAG = "v1.0.2304"
 PREBUILT_USER_AGENT = "ServerBox-PluginDev/1.0"
 MAX_TAR_MEMBERS = 512
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -3240,7 +3242,7 @@ def main() -> int:
     p_init.add_argument("--publisher", required=True, help="Publisher namespace (not `serverbox`)")
     p_init.add_argument("--name", required=True, help="Plugin short name")
     p_init.add_argument("--title", default=None, help="Display title")
-    p_init.add_argument("--sdk-rev", default=None, help="Optional git rev/tag to pin sbm_plugin_sdk")
+    p_init.add_argument("--sdk-rev", default=None, help=f"Optional git rev/tag to pin sbm_plugin_sdk (default: {DEFAULT_SDK_TAG})")
     p_init.add_argument("--force", action="store_true", help="Allow scaffolding into a non-empty dir")
 
     p_pack = sub.add_parser("pack", help="Package plugin directory into .fsba")
@@ -3489,11 +3491,10 @@ def main() -> int:
         crate_name = f"{publisher}-{name}".replace("_", "-")
         wit_pub = publisher.replace("_", "-")
         wit_name = name.replace("_", "-")
-        # TODO: switch default to a release tag once `plugin-system` merges to `main`.
         sdk_dep = (
             f'{{ git = "https://github.com/lollipopkit/ServerBox", rev = {json.dumps(args.sdk_rev)}, package = "sbm_plugin_sdk" }}'
             if args.sdk_rev
-            else '{ git = "https://github.com/lollipopkit/ServerBox", branch = "main", package = "sbm_plugin_sdk" }'
+            else f'{{ git = "https://github.com/lollipopkit/ServerBox", tag = {json.dumps(DEFAULT_SDK_TAG)}, package = "sbm_plugin_sdk" }}'
         )
         title_lit = json.dumps(title, ensure_ascii=False)
         hello_en = json.dumps(f"Hello from {plugin_id}", ensure_ascii=False)
