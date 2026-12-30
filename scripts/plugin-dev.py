@@ -57,6 +57,7 @@ DEFAULT_SDK_TAG = "v1.0.2304"
 PREBUILT_USER_AGENT = "ServerBox-PluginDev/1.0"
 MAX_TAR_MEMBERS = 512
 HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+SDK_REV_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@~^+-]*\Z")
 # Pinned to the linux/amd64 manifest of Debian glibc `rust:1-slim` (rustc 1.100.1;
 # multi-arch index digest: sha256:bdf548b9314415469f081d13981d641e7720fb716ca288af2006993cdf8fd819).
 # Host rustc architecture and libc affect emitted `wasm32-wasip2` bytes (arm64 vs
@@ -3242,7 +3243,11 @@ def main() -> int:
     p_init.add_argument("--publisher", required=True, help="Publisher namespace (not `serverbox`)")
     p_init.add_argument("--name", required=True, help="Plugin short name")
     p_init.add_argument("--title", default=None, help="Display title")
-    p_init.add_argument("--sdk-rev", default=None, help=f"Optional git rev/tag to pin sbm_plugin_sdk (default: {DEFAULT_SDK_TAG})")
+    p_init.add_argument(
+        "--sdk-rev",
+        default=None,
+        help=f"Optional git rev to pin sbm_plugin_sdk as Cargo rev= (default: tag {DEFAULT_SDK_TAG})",
+    )
     p_init.add_argument("--force", action="store_true", help="Allow scaffolding into a non-empty dir")
 
     p_pack = sub.add_parser("pack", help="Package plugin directory into .fsba")
@@ -3476,6 +3481,13 @@ def main() -> int:
         plugin_id = f"{publisher}.{name}"
         if not PLUGIN_ID_RE.match(plugin_id):
             raise RuntimeError(f"invalid plugin id {plugin_id!r}")
+        if args.sdk_rev is not None:
+            sdk_rev = args.sdk_rev.strip()
+            if not SDK_REV_RE.fullmatch(sdk_rev) or ".." in sdk_rev:
+                raise RuntimeError(f"invalid --sdk-rev {args.sdk_rev!r}")
+            sdk_dep = f'{{ git = "https://github.com/lollipopkit/ServerBox", rev = {json.dumps(sdk_rev)}, package = "sbm_plugin_sdk" }}'
+        else:
+            sdk_dep = f'{{ git = "https://github.com/lollipopkit/ServerBox", tag = {json.dumps(DEFAULT_SDK_TAG)}, package = "sbm_plugin_sdk" }}'
         title = (args.title or name.replace("_", " ").title()).strip()
         target = args.dir.resolve()
         if target.exists() and any(target.iterdir()) and not args.force:
@@ -3491,11 +3503,6 @@ def main() -> int:
         crate_name = f"{publisher}-{name}".replace("_", "-")
         wit_pub = publisher.replace("_", "-")
         wit_name = name.replace("_", "-")
-        sdk_dep = (
-            f'{{ git = "https://github.com/lollipopkit/ServerBox", rev = {json.dumps(args.sdk_rev)}, package = "sbm_plugin_sdk" }}'
-            if args.sdk_rev
-            else f'{{ git = "https://github.com/lollipopkit/ServerBox", tag = {json.dumps(DEFAULT_SDK_TAG)}, package = "sbm_plugin_sdk" }}'
-        )
         title_lit = json.dumps(title, ensure_ascii=False)
         hello_en = json.dumps(f"Hello from {plugin_id}", ensure_ascii=False)
         hello_zh = json.dumps(f"来自 {plugin_id}", ensure_ascii=False)
@@ -3631,14 +3638,17 @@ python3 path/to/scripts/plugin-dev.py dev . --url http://<host>:<port> --token <
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: wasm32-wasip2
+          persist-credentials: false
+      - run: rustup target add wasm32-wasip2
       - run: cargo build --release --target wasm32-wasip2
 """,
             encoding="utf-8",
