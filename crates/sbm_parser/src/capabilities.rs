@@ -41,12 +41,6 @@ pub struct Capabilities {
     pub sys: FieldSupport,
     pub host: FieldSupport,
     pub diskio: FieldSupport,
-    pub batteries: FieldSupport,
-    pub sensors: FieldSupport,
-    pub nvidia: FieldSupport,
-    pub amd: FieldSupport,
-    pub gpu: FieldSupport,
-    pub disk_smart: FieldSupport,
 }
 
 fn has_command(system: SystemType, key: &str) -> bool {
@@ -95,13 +89,6 @@ pub fn capabilities(system: SystemType) -> Capabilities {
         sys: from_commands(system, &[commands::SYS]),
         host: from_commands(system, &[commands::HOST]),
         diskio: from_commands(system, &[commands::DISKIO]),
-        // TODO: remove once all clients migrate to `serverbox.sensors`, `serverbox.storage`, `serverbox.gpu`, and `serverbox.battery` plugins.
-        batteries: FieldSupport::NotImplemented,
-        sensors: FieldSupport::NotImplemented,
-        nvidia: FieldSupport::NotImplemented,
-        amd: FieldSupport::NotImplemented,
-        gpu: FieldSupport::NotImplemented,
-        disk_smart: FieldSupport::NotImplemented,
     }
 }
 
@@ -125,12 +112,6 @@ mod tests {
         assert_eq!(c.sys, Yes);
         assert_eq!(c.host, Yes);
         assert_eq!(c.diskio, Yes);
-        assert_eq!(c.batteries, No);
-        assert_eq!(c.sensors, No);
-        assert_eq!(c.nvidia, No);
-        assert_eq!(c.amd, No);
-        assert_eq!(c.gpu, No);
-        assert_eq!(c.disk_smart, No);
     }
 
     #[test]
@@ -148,12 +129,6 @@ mod tests {
         assert_eq!(c.sys, Yes);
         assert_eq!(c.host, Yes);
         assert_eq!(c.diskio, No);
-        assert_eq!(c.batteries, No);
-        assert_eq!(c.sensors, No);
-        assert_eq!(c.nvidia, No);
-        assert_eq!(c.amd, No);
-        assert_eq!(c.gpu, No);
-        assert_eq!(c.disk_smart, No);
     }
 
     #[test]
@@ -171,11 +146,16 @@ mod tests {
         assert_eq!(c.sys, Yes);
         assert_eq!(c.host, Yes);
         assert_eq!(c.diskio, Yes);
-        assert_eq!(c.batteries, No);
-        assert_eq!(c.sensors, No);
-        assert_eq!(c.nvidia, No);
-        assert_eq!(c.amd, No);
-        assert_eq!(c.gpu, No);
-        assert_eq!(c.disk_smart, No);
+    }
+
+    /// The retired fields are off the wire: `/capabilities` no longer carries a
+    /// field no client reads and no command fills.
+    #[test]
+    fn the_wire_carries_no_retired_fields() {
+        let wire = serde_json::to_value(capabilities(SystemType::Linux)).unwrap();
+        let keys: Vec<&str> = wire.as_object().unwrap().keys().map(String::as_str).collect();
+        for retired in ["batteries", "sensors", "nvidia", "amd", "gpu", "disk_smart"] {
+            assert!(!keys.contains(&retired), "{retired} is still on the wire");
+        }
     }
 }
