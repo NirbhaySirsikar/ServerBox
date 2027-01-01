@@ -6,8 +6,7 @@
 //!
 //! This reflects command-manifest presence, not parser-dispatch correctness:
 //! a field whose command exists but whose output the dispatch in `lib.rs`
-//! doesn't consume yet (a "dead command" bug, see `windows::parse_sensors`/
-//! `parse_disk_smart`) is still reported here as supported — capabilities
+//! doesn't consume yet is still reported here as supported — capabilities
 //! answers "does this platform have a way to collect this," not "is today's
 //! dispatch code wired up correctly."
 
@@ -22,7 +21,8 @@ pub enum FieldSupport {
     /// No command produces this field's raw segment on this platform at all
     NotImplemented,
     /// Command exists and is parsed, but naturally empties out when the
-    /// underlying hardware/tool isn't present (battery, GPU, SMART, sensors)
+    /// underlying hardware/tool isn't present (temperatures, block devices,
+    /// swap, disk I/O)
     HardwareDependent,
 }
 
